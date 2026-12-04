@@ -148,12 +148,20 @@ class OpcPackage(_RelatableMixin):
                 return PackURI(candidate_partname)
         raise Exception("ProgrammingError: ran out of candidate_partnames")  # pragma: no cover
 
-    def save(self, pkg_file: str | IO[bytes]) -> None:
+    def save(
+        self,
+        pkg_file: str | IO[bytes],
+        blob_overrides: dict[Part, bytes] | None = None,
+    ) -> None:
         """Save this package to `pkg_file`.
 
-        `file` can be either a path to a file (a string) or a file-like object.
+        `file` can be either a path to a file (a string) or a file-like object. `blob_overrides`
+        maps parts to replacement bytes written in place of their own blobs without mutating the
+        parts; it is used for export-time transformations such as crop purging.
         """
-        PackageWriter.write(pkg_file, self._rels, tuple(self.iter_parts()))
+        PackageWriter.write(
+            pkg_file, self._rels, tuple(self.iter_parts()), blob_overrides
+        )
 
     def _load(self) -> Self:
         """Return the package after loading all parts and relationships."""

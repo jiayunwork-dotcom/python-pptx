@@ -97,3 +97,40 @@ to open or save a presentation like so::
 
 Okay, so you've got a presentation open and are pretty sure you can save it
 somewhere later. Next step is to get a slide in there ...
+
+
+Purging cropped-away image pixels
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Cropping a picture on a slide (for example by setting
+:attr:`pptx.shapes.picture.Picture.crop_left`) does not remove the cropped
+pixels from the image embedded in the presentation. The full original image is
+still stored in the file and can be extracted, even though part of it is no
+longer displayed.
+
+Pass ``purge_crops=True`` to :meth:`Presentation.save` to export a file in
+which those cropped-away pixels have been removed::
+
+    prs = Presentation('sensitive.pptx')
+    prs.save('safe-to-share.pptx', purge_crops=True)
+
+When this option is used, each embedded picture that has any non-zero crop is
+replaced by an eight-bit RGBA PNG that keeps the full dimensions of the
+original but makes every pixel outside the picture's visible rectangle fully
+transparent. When several pictures display the same original image (the same
+PNG bytes, even if stored under different part names), the visible rectangles
+of all of them are combined and the same replacement image is shared. Picture
+shapes are otherwise untouched: their ids, positions, sizes, rotations, and
+recorded crop ratios are preserved, so each picture displays exactly as before.
+
+Only embedded, single-frame PNG pictures using a stretch fill whose
+``fillRect`` has zero insets can be purged. If an affected image is in another
+format (such as JPEG), is animated, cannot be decoded, has an invalid crop
+ratio, uses a tile fill or an inset ``fillRect``, or is also referenced by
+something other than a slide picture (for example a slide background, a shape
+fill, a layout, or a master), :meth:`Presentation.save` raises
+|ValueError| and the target is not written: an existing file is left
+unchanged, a missing file is not created, and a stream receives no bytes. The
+open presentation object is never modified, so the same object can still be
+saved normally afterwards. Omit the option or pass ``purge_crops=False`` for
+an ordinary save that leaves image bytes untouched.

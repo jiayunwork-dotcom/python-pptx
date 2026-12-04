@@ -103,13 +103,18 @@ class PresentationPart(XmlPart):
             slide_part = self.related_part(rId)
             slide_part.partname = PackURI("/ppt/slides/slide%d.xml" % (idx + 1))
 
-    def save(self, path_or_stream: str | IO[bytes]):
+    def save(
+        self,
+        path_or_stream: str | IO[bytes],
+        blob_overrides: dict | None = None,
+    ):
         """Save this presentation package to `path_or_stream`.
 
         `path_or_stream` can be either a path to a filesystem location (a string) or a
-        file-like object.
+        file-like object. `blob_overrides` maps parts to replacement bytes applied at
+        serialization time without mutating the parts.
         """
-        self.package.save(path_or_stream)
+        self.package.save(path_or_stream, blob_overrides)
 
     def slide_id(self, slide_part):
         """Return the slide-id associated with `slide_part`."""

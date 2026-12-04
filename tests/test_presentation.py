@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+
 import pytest
 
 from pptx.parts.coreprops import CorePropertiesPart
@@ -11,7 +13,7 @@ from pptx.presentation import Presentation
 from pptx.slide import SlideLayouts, SlideMaster, SlideMasters, Slides
 
 from .unitutil.cxml import element, xml
-from .unitutil.mock import class_mock, instance_mock, property_mock
+from .unitutil.mock import class_mock, function_mock, instance_mock, property_mock
 
 
 class DescribePresentation(object):
@@ -76,6 +78,24 @@ class DescribePresentation(object):
         prs.save(file_)
         prs_part_.save.assert_called_once_with(file_)
 
+    def it_can_save_with_crop_purging(self, request, purge_fixture):
+        prs, file_, prs_part_, purge_crops_, overrides_ = purge_fixture
+        result = prs.save(file_, purge_crops=True)
+        purge_crops_.assert_called_once_with(prs_part_.package)
+        # -- the part is asked to serialize into an in-memory stream with the
+        # -- computed blob overrides, and the payload is then sent to `file_` --
+        saved_args = prs_part_.save.call_args
+        assert saved_args[0][1] == overrides_
+        assert file_.getvalue() == b"ZIP-PAYLOAD"
+        assert result is None
+
+    def it_skips_purge_when_option_is_false(self, request, save_fixture):
+        prs, file_, prs_part_ = save_fixture
+        purge_crops_ = function_mock(request, "pptx.purge.purge_crops")
+        prs.save(file_, purge_crops=False)
+        prs_part_.save.assert_called_once_with(file_)
+        purge_crops_.assert_not_called()
+
     # fixtures -------------------------------------------------------
 
     @pytest.fixture
@@ -125,6 +145,22 @@ class DescribePresentation(object):
         prs = Presentation(None, prs_part_)
         file_ = "foobar.docx"
         return prs, file_, prs_part_
+
+    @pytest.fixture
+    def purge_fixture(self, request, prs_part_):
+        overrides_ = {"image_part": b"replacement-bytes"}
+        purge_crops_ = function_mock(
+            request, "pptx.purge.purge_crops", return_value=overrides_
+        )
+        prs = Presentation(None, prs_part_)
+        prs_part_.package = instance_mock(request, object)
+        # -- capture the in-memory stream payload and echo it back --
+        def fake_save(target, blob_overrides=None):
+            target.write(b"ZIP-PAYLOAD")
+
+        prs_part_.save.side_effect = fake_save
+        file_ = io.BytesIO()
+        return prs, file_, prs_part_, purge_crops_, overrides_
 
     @pytest.fixture(params=[("p:presentation", None), ("p:presentation/p:sldSz{cy=42}", 42)])
     def sld_height_get_fixture(self, request):

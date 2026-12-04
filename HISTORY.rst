@@ -3,6 +3,13 @@
 Release History
 ---------------
 
+unreleased
+++++++++++
+
+- feat: add ``purge_crops`` option to ``Presentation.save()`` to remove
+  cropped-away pixels from embedded PNG images when exporting
+
+
 1.0.2 (2024-08-07)
 ++++++++++++++++++
 

@@ -62,21 +62,35 @@ class PackageWriter:
     Its single API classmethod is :meth:`write`. This class is not intended to be instantiated.
     """
 
-    def __init__(self, pkg_file: str | IO[bytes], pkg_rels: _Relationships, parts: Sequence[Part]):
+    def __init__(
+        self,
+        pkg_file: str | IO[bytes],
+        pkg_rels: _Relationships,
+        parts: Sequence[Part],
+        blob_overrides: dict[Part, bytes] | None = None,
+    ):
         self._pkg_file = pkg_file
         self._pkg_rels = pkg_rels
         self._parts = parts
+        self._blob_overrides = blob_overrides or {}
 
     @classmethod
     def write(
-        cls, pkg_file: str | IO[bytes], pkg_rels: _Relationships, parts: Sequence[Part]
+        cls,
+        pkg_file: str | IO[bytes],
+        pkg_rels: _Relationships,
+        parts: Sequence[Part],
+        blob_overrides: dict[Part, bytes] | None = None,
     ) -> None:
         """Write a physical package (.pptx file) to `pkg_file`.
 
         The serialized package contains `pkg_rels` and `parts`, a content-types stream based on
         the content type of each part, and a .rels file for each part that has relationships.
+
+        `blob_overrides` maps parts to replacement bytes that are written in place of the part's
+        own blob; the parts themselves are not mutated.
         """
-        cls(pkg_file, pkg_rels, parts)._write()
+        cls(pkg_file, pkg_rels, parts, blob_overrides)._write()
 
     def _write(self) -> None:
         """Write physical package (.pptx file)."""
@@ -102,7 +116,8 @@ class PackageWriter:
         A rels item for each part is also written when the part has relationships.
         """
         for part in self._parts:
-            phys_writer.write(part.partname, part.blob)
+            blob = self._blob_overrides.get(part, part.blob)
+            phys_writer.write(part.partname, blob)
             if part._rels:  # pyright: ignore[reportPrivateUsage]
                 phys_writer.write(part.partname.rels_uri, part.rels.xml)
 

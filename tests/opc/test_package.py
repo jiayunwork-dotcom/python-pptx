@@ -254,7 +254,9 @@ class DescribeOpcPackage:
 
         package.save("prs.pptx")
 
-        PackageWriter_.write.assert_called_once_with("prs.pptx", relationships_, parts_)
+        PackageWriter_.write.assert_called_once_with(
+            "prs.pptx", relationships_, parts_, None
+        )
 
     def it_loads_the_pkg_file_to_help(self, request, _rels_prop_, relationships_):
         _PackageLoader_ = class_mock(request, "pptx.opc.package._PackageLoader")
@@ -514,7 +516,14 @@ class DescribePartFactory:
         SlidePart_ = class_mock(request, "pptx.opc.package.XmlPart")
         SlidePart_.load.return_value = part_
         partname = PackURI("/ppt/slides/slide7.xml")
+        original_part_class = PartFactory.part_type_for.get(CT.PML_SLIDE)
         PartFactory.part_type_for[CT.PML_SLIDE] = SlidePart_
+        # -- restore the global part-type registry so other tests are unaffected --
+        request.addfinalizer(
+            lambda: PartFactory.part_type_for.__setitem__(
+                CT.PML_SLIDE, original_part_class
+            )
+        )
 
         part = PartFactory(partname, CT.PML_SLIDE, package_, b"blob")
 

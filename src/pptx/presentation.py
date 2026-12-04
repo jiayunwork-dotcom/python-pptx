@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from typing import IO, TYPE_CHECKING, cast
 
 from pptx.shared import PartElementProxy
@@ -42,12 +43,43 @@ class Presentation(PartElementProxy):
         """
         return self.part.notes_master
 
-    def save(self, file: str | IO[bytes]):
-        """Writes this presentation to `file`.
+    def save(self, file: str | IO[bytes], *, purge_crops: bool = False) -> None:
+        """Write this presentation to `file`.
 
-        `file` can be either a file-path or a file-like object open for writing bytes.
+        `file` can be either a file-path or a file-like object open for writing bytes. Returns
+        |None| on success.
+
+        When `purge_crops` is |True|, pixels cropped away from embedded pictures are removed
+        from the exported image parts. Only single-frame, embedded PNG pictures using a stretch
+        fill with an all-zero `fillRect` can be purged; replacement images remain eight-bit RGBA
+        PNGs whose visible pixels are identical to the original at the same coordinates, with all
+        other pixels transparent black. The open presentation is not modified, so a failed export
+        leaves both `file` and this object untouched. When `purge_crops` is |False| (the default),
+        the presentation is saved normally.
+
+        Raises |ValueError| when `purge_crops` is |True| but an affected picture cannot be purged,
+        for example because its image is not an embedded single-frame PNG, its fill is not a
+        plain stretch fill, its crop ratios are invalid, or an affected image is also referenced
+        by a background, layout, master, or other non-picture relationship.
         """
-        self.part.save(file)
+        if not purge_crops:
+            self.part.save(file)
+            return
+
+        from pptx.purge import purge_crops
+
+        # -- Compute and serialize entirely in memory first, so a rejection leaves any
+        # -- existing file at `file` untouched and sends no bytes to a stream --
+        blob_overrides = purge_crops(self.part.package)
+        stream = io.BytesIO()
+        self.part.save(stream, blob_overrides)
+        payload = stream.getvalue()
+
+        if isinstance(file, str):
+            with open(file, "wb") as f:
+                f.write(payload)
+        else:
+            file.write(payload)
 
     @property
     def slide_height(self) -> Length | None:
