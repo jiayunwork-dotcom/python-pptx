@@ -67,12 +67,48 @@ class ChartWorkbook(object):
         Replace the Excel spreadsheet in the related |EmbeddedXlsxPart| with
         the Excel binary in *xlsx_blob*, adding a new |EmbeddedXlsxPart| if
         there isn't one.
+
+        When the related workbook part is referenced by another part in the
+        package -- typically a second chart sharing the same embedded workbook
+        -- its bytes must not be overwritten, since that would also change the
+        data source of every other referrer. In that case a new private
+        |EmbeddedXlsxPart| containing *xlsx_blob* is added and this chart's
+        ``c:externalData`` relationship is repointed to it; the shared part
+        and the other referencing chart(s) are left unchanged. A workbook
+        referenced only by this chart has its blob replaced in place.
         """
         xlsx_part = self.xlsx_part
         if xlsx_part is None:
             self.xlsx_part = EmbeddedXlsxPart.new(xlsx_blob, self._chart_part.package)
             return
+        if self._workbook_part_is_shared(xlsx_part):
+            # -- This workbook is still used by another part; split this chart
+            #    onto a fresh private workbook instead of mutating the shared
+            #    bytes that the other chart(s) reference. --
+            self.xlsx_part = EmbeddedXlsxPart.new(xlsx_blob, self._chart_part.package)
+            return
         xlsx_part.blob = xlsx_blob
+
+    def _workbook_part_is_shared(self, xlsx_part):
+        """
+        Return |True| when *xlsx_part* is the target of an internal
+        relationship owned by a package part other than this chart part.
+
+        Such a second reference means overwriting *xlsx_part* bytes would
+        change the workbook seen by that other part as well.
+        """
+        chart_part = self._chart_part
+        if chart_part is None:  # pragma: no cover - only for unattached use
+            return False
+        for part in chart_part.package.iter_parts():
+            if part is chart_part:
+                continue
+            for rel in part.rels.values():
+                if rel.is_external:
+                    continue
+                if rel.target_part is xlsx_part:
+                    return True
+        return False
 
     @property
     def xlsx_part(self):

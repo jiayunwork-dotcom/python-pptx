@@ -161,10 +161,28 @@ class Chart(PartElementProxy):
         Use the categories and series values in the |ChartData| object
         *chart_data* to replace those in the XML and Excel worksheet for this
         chart.
+
+        The new Excel workbook bytes are obtained from *chart_data*
+        ``xlsx_blob`` before the chart XML is modified. A custom |ChartData|
+        subclass that overrides ``xlsx_blob`` with a getter (for example one
+        that saves the presentation or raises an exception) therefore runs
+        against an unchanged package; if the getter raises, no partial update
+        is left behind and the exception propagates to the caller unchanged.
+
+        If the embedded Excel workbook related to this chart is shared with
+        another part (most commonly another chart referencing the same
+        workbook part), this chart is given its own copy of the new workbook
+        rather than overwriting the shared part. The other chart(s) keep their
+        pre-replacement series XML and continue to reference the original
+        workbook bytes. A workbook used exclusively by this chart is updated
+        in place, as before.
         """
+        # -- Resolve the new workbook first so a custom xlsx_blob getter that
+        #    saves the package or raises observes/leaves the pre-update state.
+        xlsx_blob = chart_data.xlsx_blob
         rewriter = SeriesXmlRewriterFactory(self.chart_type, chart_data)
         rewriter.replace_series_data(self._chartSpace)
-        self._workbook.update_from_xlsx_blob(chart_data.xlsx_blob)
+        self._workbook.update_from_xlsx_blob(xlsx_blob)
 
     @lazyproperty
     def series(self):

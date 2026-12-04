@@ -8,6 +8,12 @@ unreleased
 
 - feat: add ``purge_crops`` option to ``Presentation.save()`` to remove
   cropped-away pixels from embedded PNG images when exporting
+- fix: ``Chart.replace_data()`` now isolates a chart whose embedded workbook
+  part is shared with another chart by giving the edited chart a private new
+  workbook; the other charts keep their pre-replacement series values and
+  their referenced XLSX bytes. The ``chart_data.xlsx_blob`` getter is read
+  before the chart XML is rewritten, so a custom getter that saves the
+  presentation or raises leaves the chart and package in their prior state
 
 
 1.0.2 (2024-08-07)

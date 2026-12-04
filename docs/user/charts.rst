@@ -257,6 +257,61 @@ doesn't have any axes::
 .. image:: /_static/img/chart-07.png
 
 
+Replacing chart data
+--------------------
+
+The data behind an existing chart can be replaced with
+:meth:`Chart.replace_data() <pptx.chart.chart.Chart.replace_data>`. Pass it a
+:class:`~pptx.chart.data.CategoryChartData` (or :class:`~pptx.chart.data.XyChartData` /
+:class:`~pptx.chart.data.BubbleChartData`) populated with the new categories and
+series values, just as when adding a chart::
+
+    from pptx.chart.data import CategoryChartData
+
+    chart_data = CategoryChartData()
+    chart_data.categories = ['Q1', 'Q2', 'Q3', 'Q4']
+    chart_data.add_series('Revenue', (11.0, 22.0, 33.0, 44.0))
+    chart_data.add_series('Cost',    (5.0, 6.0, 7.0, 8.0))
+
+    chart.replace_data(chart_data)
+
+``replace_data()`` returns |None|. The chart XML (the cached category and series
+values used for rendering) and the chart's embedded Excel workbook are both
+updated. Reading the values back from the chart object you already hold gives
+the new values immediately::
+
+    for series in chart.series:
+        print(series.name, tuple(series.values))
+
+A normal ``prs.save(file)`` followed by reopening the file yields the same new
+series values and the same new workbook bytes. Chart formatting (colors,
+fonts, axes, legends, etc.) is preserved because only the data references and
+cached values are rewritten.
+
+**Charts sharing one embedded workbook.** Two chart parts in a presentation
+can reference the same embedded ``.xlsx`` part (for example after copying a
+chart or building the package programmatically). In that case replacing the
+data of one chart does *not* overwrite the shared workbook: the edited chart is
+given a brand-new, private embedded workbook containing the new data and its
+``c:externalData`` relationship is repointed to that part. Every other chart
+that shared the workbook keeps its own (unchanged) chart XML series values and
+continues to reference the original workbook bytes. Unedited charts may keep
+sharing the original workbook among themselves, or each reference its own
+workbook; each subsequent ``replace_data()`` call splits only the chart being
+edited. A chart that is the sole referrer of its workbook keeps the historical
+behavior of replacing that part's bytes in place (same partname).
+
+**Custom ``xlsx_blob`` providers.** The workbook bytes are obtained from
+``chart_data.xlsx_blob`` before the chart XML is modified. A
+``CategoryChartData`` subclass that overrides the ``xlsx_blob`` property (for
+example to supply custom workbook bytes, or to save the presentation from
+inside the getter) is therefore supported with the same sharing rules. If the
+getter raises an exception, that exception propagates to the caller unchanged
+and no part of the chart or package is modified: the caller's existing chart
+still reports its previous values, and a later ordinary save persists the
+previous workbook bytes. The caller can then retry with ordinary chart data.
+
+
 Odds & Ends
 -----------
 
