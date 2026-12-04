@@ -282,6 +282,29 @@ class Slides(ParentedElementProxy):
             return default
         return slide
 
+    def import_isolated(self, source: "Presentation", slide_ids: list[int]) -> list[Slide]:
+        """Append isolated copies of the slides in `source` identified by `slide_ids`.
+
+        The copied slides reference only parts of this presentation; no external file or
+        URL relationship, embedded attachment, or notes slide is introduced. Only plain
+        text boxes, text-bearing placeholders, and pictures embedding a PNG or JPEG image
+        are supported, and click actions are only retained when they jump to another
+        slide included in the same import batch. See
+        :mod:`pptx.importer` for the full set of accepted and rejected content.
+
+        `source` is another already-open |Presentation| whose :attr:`slide_width` and
+        :attr:`slide_height` match this presentation. `slide_ids` is a non-empty list of
+        integer `slide_id` values with no duplicates (booleans are not accepted). The new
+        slides are appended in the order given and returned as a list of |Slide|.
+
+        Raises |ValueError| on invalid arguments, an unknown slide id, or any unsupported
+        shape, relationship, or action. In that case no slide is appended and saving this
+        presentation produces the same content as before the call.
+        """
+        from pptx.importer import import_isolated as _import_isolated
+
+        return _import_isolated(self, source, slide_ids)
+
     def index(self, slide: Slide) -> int:
         """Map `slide` to its zero-based position in this slide sequence.
 
